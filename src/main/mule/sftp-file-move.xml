@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:email="http://www.mulesoft.org/schema/mule/email" xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:sftp="http://www.mulesoft.org/schema/mule/sftp" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/sftp http://www.mulesoft.org/schema/mule/sftp/current/mule-sftp.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/email http://www.mulesoft.org/schema/mule/email/current/mule-email.xsd">
+	<sftp:config name="SFTP_Config" doc:name="SFTP Config" doc:id="9edff16b-1084-4b49-8c0a-f88fd35d8236" >
+		<sftp:connection host="eu-central-1.sftpcloud.io" username="e28361ddeac4446fa5e215aea03ee819" password="zd2EqP4fZHrQ8K1RdWonfyV1vAgn9pjY" />
+	</sftp:config>
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="e8b59c00-80cc-4c99-9e18-fe8452a6eb26" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<email:smtp-config name="Email_SMTP" doc:name="Email SMTP" doc:id="2f947269-738f-4319-a48f-6d8498d59b72" >
+		<email:smtp-connection host="smtp.gmail.com" port="465" user="sudeshnastar.26@gmail.com" password="Hotst@r26011996" />
+	</email:smtp-config>
+	<!-- [STUDIO:"sftp-file-moveFlow"]<flow name="sftp-file-moveFlow" doc:id="8202ae2d-1b00-463c-a041-f5631b836945" >
+		<http:listener doc:name="Listener" doc:id="981fd82e-0e82-48c7-ade2-88c298da1fd5" config-ref="HTTP_Listener_config" path="/move"/>
+	</flow> [STUDIO] -->
+	<flow name="trigger_at_4am_daily" doc:id="187fa5f7-e9c3-48fb-b66c-5ec874ab3108" >
+		<scheduler doc:name="Scheduler" doc:id="8c7a04d6-54dd-4afe-bb16-e8793ffd89e3" >
+			<scheduling-strategy >
+				<cron expression="0 4 * * *" timeZone='"Asia/Kolkata"' />
+			</scheduling-strategy>
+		</scheduler>
+		<sftp:list doc:name="List" doc:id="815a565b-0a98-43c7-a1f7-f454e346a4b5" config-ref="SFTP_Config" directoryPath="/mydir" />
+		<choice doc:name="Choice" doc:id="f2f0feee-1b64-4397-ace4-3bd25fcc1f41" >
+			<when expression="#[payload! = null]">
+				<foreach doc:name="For Each" doc:id="459987de-d95e-466a-b46d-9d315938b38e">
+			<set-variable value="#[attributes.fileName]" doc:name="Set Variable" doc:id="f0dbea5f-977f-4b6b-a937-fca5f8f160c1" variableName="filename" />
+			<sftp:read doc:name="Read" doc:id="d661cb9d-bf59-4c98-a34d-cd2704d1fe51" config-ref="SFTP_Config" path='#["/mydir/" ++ vars.filename]' />
+			<sftp:move doc:name="Move" doc:id="118a4c93-8f16-4984-ad8e-15743096c372" config-ref="SFTP_Config" sourcePath='#["/mydir/" ++ vars.filename]' targetPath='#["/movedir/"]' createParentDirectories="false" renameTo='"inventory_&lt;store_id&gt;_&lt;DD-MM-YYYY&gt;.csv"' />
+		</foreach>
+				<logger level="INFO" doc:name="Logger" doc:id="3996d611-bad0-4df1-9ff6-68ed4f96cfe1" message='"files successfully moved"' />
+			</when>
+			<otherwise >
+				<logger level="INFO" doc:name="Logger" doc:id="6e737949-76a8-47f3-ad44-9760252cac3f" message='"Send email to backend team"'/>
+				<email:send doc:name="Send" doc:id="2d0f7155-8bc8-433f-9d3b-94d93782dd9e" config-ref="Email_SMTP" toAddresses=""/>
+			</otherwise>
+		</choice>
+	</flow>
+	<flow name="sftp-file-moveFlow1" doc:id="403c1190-ccc5-42de-92f4-8c3e1c7d0af4" >
+		<http:listener doc:name="Listener" doc:id="5e872c2a-11c2-4865-b964-4f196a4428e6" config-ref="HTTP_Listener_config" path="/write"/>
+		<ee:transform doc:name="Transform Message" doc:id="321dd5a8-0acb-49b0-a582-edde13e8ea67" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+"Hello Test!"]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<sftp:write doc:name="Write" doc:id="f7b264ba-8331-40fc-b655-231bab23ecfe" config-ref="SFTP_Config" path='#["/mydir/" ++ "myfile.txt"]' mode="CREATE_NEW"/>
+		<logger level="INFO" doc:name="Logger" doc:id="5af2639c-5745-45a1-97dc-a97f08346ddd" message='"file written"'/>
+	</flow>
+</mule>
